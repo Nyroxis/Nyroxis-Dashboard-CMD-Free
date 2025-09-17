@@ -1,0 +1,17 @@
+Nyroxis Dashboard (CMD) — Community Edition License (NC)
+
+Copyright (c) 2025 Nyroxis.
+
+Permission is granted to any individual end user to compile and use the
+Nyroxis Dashboard (CMD) for personal, non-commercial purposes, without fee,
+subject to the following conditions:
+
+1) You may not sell, rent, lease, sublicense, host, or otherwise commercially
+   exploit the Software, in whole or in part.
+2) You may not redistribute prebuilt binaries without prior written permission.
+3) The Software is provided "AS IS", without warranty of any kind. In no event
+   shall the authors or copyright holders be liable for any claim or damages.
+4) SQLite files in `third_party/sqlite/` are in the public domain and subject
+   to their own notice. Do not misrepresent origin or authorship.
+
+By using the Software you agree to this license.
