@@ -1,38 +1,105 @@
-# Nyroxis Agent — Community Edition (Free)
+# Nyroxis Dashboard (CMD) — Community Edition (Free)
 
-A lightweight Windows tray agent that monitors common security signals and writes structured events into a local SQLite database at `%APPDATA%\.nyroxis\siem_logs.db`.
+A minimal **Windows command-line dashboard** (C) that reads the local SQLite database produced by
+**Nyroxis Agent — Community Edition** and prints a colorized, filterable view of events.
 
-**Status:** Public preview
+> **Scope:** demo / educational / code exploration  
+> **Not for:** production security operations
 
-## Features
-- Process monitor (flags shells and suspicious commandlines)
-- Memory usage watcher
-- Network connections (first‑seen remote IPs)
-- Registry autoruns (HKCU/HKLM Run & RunOnce)
-- Startup folder watcher
-- USB attach events
-- Home directory file‑create watcher (recursive)
-- System tray controls (Start / Pause / About)
+---
+
+## Highlights
+- **Console UI:** colorized `severity`, compact table output
+- **Filters:** `--source`, `--severity`, `--since "YYYY-MM-DD HH:MM:SS"`, `--last 10m|2h|1d`
+- **Pagination:** `--limit N` (default: 50)
+- **CSV export:** `--csv out.csv`
+- **Live tail:** `--watch` (auto-refresh)
+- **Zero external runtime deps:** statically links to SQLite (`sqlite3.c` + `sqlite3.h`), no DLL required
+
+**Default DB path:** `%APPDATA%\.nyroxis\siem_logs.db`  
+**Fallback:** `.\siem_logs.db` if the default path does not exist.
+
+---
+
+## Repository layout (current)
+```
+Nyroxis-Dashboard-CMD-Free/
+├─ Nyroxis_Dashboard_cmd_Free.c
+├─ sqlite3.c
+├─ sqlite3.h
+├─ README.md
+└─ LICENSE
+```
+> Do **not** commit prebuilt binaries (`.exe`, `.dll`). Build locally when needed.
+
+---
 
 ## Requirements
 - Windows 10/11
-- Python 3.9+
-- Packages: see `requirements.txt`
+- One of:
+  - **MSVC** (Visual Studio Build Tools) — use **Developer Command Prompt**
+  - **MinGW (GCC)** or **LLVM/Clang** for Windows
+- No separate SQLite install needed (we vendor the amalgamation)
 
-## Quick Start (dev)
-```powershell
-python -m venv .venv
-. .venv/Scripts/Activate.ps1
-pip install -r requirements.txt
-python Nyroxis_Agent_Free.py
+---
+
+## Build
+
+### Option A — MSVC (Developer Command Prompt)
+```bat
+cd Nyroxis-Dashboard-CMD-Free
+cl /O2 /W3 /std:c11 ^
+  /Fe:nyroxis_dashboard.exe ^
+  Nyroxis_Dashboard_cmd_Free.c ^
+  sqlite3.c
 ```
 
-## Output database
-The agent creates (if missing) and appends to:
+### Option B — MinGW (GCC)
+```bash
+cd Nyroxis-Dashboard-CMD-Free
+gcc -O2 -s -Wall -std=c99   Nyroxis_Dashboard_cmd_Free.c   sqlite3.c   -o nyroxis_dashboard.exe
 ```
-%APPDATA%\.nyroxis\siem_logs.db
+
+> Output binary: `nyroxis_dashboard.exe`
+
+---
+
+## Usage
+```text
+nyroxis_dashboard.exe [options]
+
+Options:
+  --source SRC             Filter by source (e.g., "process", "network")
+  --severity SEV           Filter by severity (string match, e.g., "info", "warning", "error", "critical")
+  --limit N                Max rows to print (default: 50)
+  --since "YYYY-MM-DD HH:MM:SS"
+                           Absolute local timestamp lower bound
+  --last 10m|2h|1d         Relative time window (minutes/hours/days)
+  --csv out.csv            Export current view to CSV
+  --watch                  Live refresh (tail mode)
+  --help                   Show help
 ```
-Schema:
+
+### Examples
+```bat
+:: Last 2 hours, top 200 rows
+nyroxis_dashboard.exe --last 2h --limit 200
+
+:: Only high-severity process events since a timestamp
+nyroxis_dashboard.exe --source process --severity critical --since "2025-09-10 09:00:00"
+
+:: Export last 24h to CSV (no watch)
+nyroxis_dashboard.exe --last 1d --csv report.csv
+
+:: Follow new rows in real time
+nyroxis_dashboard.exe --watch
+```
+
+---
+
+## Data model expected
+The dashboard reads from a `logs` table like the Nyroxis Agent (Community) creates:
+
 ```sql
 CREATE TABLE IF NOT EXISTS logs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -44,37 +111,31 @@ CREATE TABLE IF NOT EXISTS logs (
 );
 ```
 
-## Language file
-Minimal strings live in `lang.json`. To preselect a language, create `%APPDATA%\.nyroxis\lang.cfg` with:
-```json
-{"lang": "en"}
-```
-Supported keys: `about_title`, `about_message` (fallbacks are built‑in if the file is missing).
+- **Default DB:** `%APPDATA%\.nyroxis\siem_logs.db`
+- **Fallback:** `.\siem_logs.db` if the default path doesn’t exist
+- Tip: run the Agent once so the database and schema exist
 
-## Build a portable EXE (PyInstaller)
-```powershell
-pyinstaller --noconsole --onefile ^
-  --add-data "icons/nyroxis_green.ico;." ^
-  --add-data "icons/nyroxis_red.ico;." ^
-  --add-data "lang.json;." ^
-  Nyroxis_Agent_Free.py
-```
-The EXE will be under `dist/`. Icons are bundled and accessed via `_MEIPASS` at runtime.
+---
+
+## Troubleshooting
+- **`cl` is not recognized** → open **Developer Command Prompt** or install *Visual Studio Build Tools*.
+- **`gcc`/`clang` not found** → install MinGW or LLVM and re-open terminal.
+- **DB cannot be opened / not found** → ensure the Agent has created the DB; copy it next to the EXE as `siem_logs.db` if needed.
+- **Invalid `--since` format** → use exactly `"YYYY-MM-DD HH:MM:SS"` (local time).
+- **No colors** → console coloring relies on Windows Console APIs; some terminals may show reduced styling.
+
+---
 
 ## Privacy & scope
-- All telemetry is **local only** to the SQLite DB. No data is exfiltrated.
-- This Community Edition is intended for personal, non‑commercial use.
+- Reads a **local** SQLite DB only; **no network exfiltration**.
+- This demo is **not hardened** (educational purposes).
+
+---
 
 ## License
-See `LICENSE` (Nyroxis Community Edition License – Non‑Commercial).
+This dashboard is **free for personal, non-commercial use**. See `LICENSE`.
 
-## Trademark
-Nyroxis® is a registered trademark (FR/EU).
+The SQLite amalgamation (`sqlite3.c/.h`) is **public domain** and retains its own notice.  
+Do not misrepresent the origin/authorship of SQLite.
 
-## Roadmap (public)
-- Tunable rules & thresholds
-- Export to CSV/PDF
-- Optional remote dashboard (opt‑in)
-
-## Credits
-© 2025 Nyroxis. All rights reserved.
+© 2025 Nyroxis — All rights reserved. Nyroxis® is a registered trademark.
